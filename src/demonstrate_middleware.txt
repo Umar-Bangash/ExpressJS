@@ -1,0 +1,88 @@
+import express from 'express';
+
+const app = express();
+const PORT = process.env.PORT || 3000;
+
+// Mock data for practice
+const mockUsers = [
+    { id: 1, username: "umar", displayName: "Umar" },
+    { id: 2, username: "adnan", displayName: "Adnan" },
+    { id: 3, username: "hamad", displayName: "Hamad" },
+    { id: 4, username: "asad", displayName: "Asad" },
+    { id: 5, username: "ismaeel", displayName: "Ismaeel" },
+];
+
+// --------------- MIDDLEWARE ---------------
+
+// Runs on every request
+const loggingMiddleware = (req, res, next) => {
+    console.log(`${req.method} ${req.url}`);
+    next();
+};
+
+// Runs only on routes that use it: validates :id and finds the user's index
+const resolveIndexByUserId = (req, res, next) => {
+    const parsedId = parseInt(req.params.id);
+    if (isNaN(parsedId)) return res.sendStatus(400);
+
+    const findUserIndex = mockUsers.findIndex((user) => user.id === parsedId);
+    if (findUserIndex === -1) return res.sendStatus(404);
+
+    req.findUserIndex = findUserIndex;
+    next();
+};
+
+// Global middleware (order matters: before the routes)
+app.use(express.json());
+app.use(loggingMiddleware);
+
+// --------------- ROUTES ---------------
+
+// GET all users (optional ?filter=username&value=um)
+app.get("/api/users", (req, res) => {
+    const { filter, value } = req.query;
+    if (filter && value) {
+        return res.send(mockUsers.filter((user) => user[filter]?.includes(value)));
+    }
+    return res.send(mockUsers);
+});
+
+// GET one user
+app.get("/api/users/:id", resolveIndexByUserId, (req, res) => {
+    return res.send(mockUsers[req.findUserIndex]);
+});
+
+// POST create user
+app.post("/api/users", (req, res) => {
+    const newUser = { id: mockUsers[mockUsers.length - 1].id + 1, ...req.body };
+    mockUsers.push(newUser);
+    return res.status(201).send(newUser);
+});
+
+// PUT replace the whole user
+app.put("/api/users/:id", resolveIndexByUserId, (req, res) => {
+    const { body, findUserIndex } = req;
+    mockUsers[findUserIndex] = { id: mockUsers[findUserIndex].id, ...body };
+    return res.sendStatus(200);
+});
+
+// PATCH update only the sent fields
+app.patch("/api/users/:id", resolveIndexByUserId, (req, res) => {
+    const { body, findUserIndex } = req;
+    mockUsers[findUserIndex] = { ...mockUsers[findUserIndex], ...body };
+    return res.sendStatus(200);
+});
+
+// DELETE remove one user
+app.delete("/api/users/:id", resolveIndexByUserId, (req, res) => {
+    mockUsers.splice(req.findUserIndex, 1);
+    return res.sendStatus(200);
+});
+
+app.get("/api/products", (req, res) => {
+    res.send([{ productId: 101, name: "Chicken", qty: 1000, price: 10 }]);
+});
+
+app.listen(PORT, () => {
+    console.log(`Listening on port ${PORT}`);
+});
